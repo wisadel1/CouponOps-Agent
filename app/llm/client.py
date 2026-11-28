@@ -2,6 +2,9 @@ from google import genai
 from google.genai import types
 
 from app.config import settings
+from app.llm.prompts import INTENT_SYSTEM_PROMPT
+from app.schemas.intent import IntentResult
+
 
 class LLMClient:
 	def __init__(self):
@@ -33,3 +36,22 @@ class LLMClient:
 	
 	def close(self):
 		self.client.close()
+
+	def classify_intent(self, user_message: str) -> IntentResult:
+		interaction = self.client.interactions.create(
+			model = self.model,
+			input = user_message,
+			system_instruction = INTENT_SYSTEM_PROMPT,
+			response_format = {
+				"type": "text",
+				"mime_type": "application/json",
+				"schema": IntentResult.model_json_schema()
+			}
+		)
+		
+		if not interaction.output_text:
+			raise RuntimeError("模型没有返回意图识别结果")
+		
+		return IntentResult.model_validate_json(
+			interaction.output_text
+		)
